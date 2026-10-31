@@ -1,0 +1,9 @@
+/* The store already sent complete customer details, so skip the form. */
+body.wcpdc-hide-fields form.woocommerce-checkout #customer_details,
+body.wcpdc-hide-fields form.woocommerce-checkout #order_review_heading {
+	display: none;
+}
+
+body.wcpdc-handoff .wcpdc-store-links {
+	margin: 0 0 1.5em;
+}

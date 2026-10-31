@@ -1,0 +1,37 @@
+.wcdc-loader {
+	--wcdc-accent: #e57200;
+	position: fixed;
+	inset: 0;
+	z-index: 999999;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	background: rgba(255, 255, 255, 0.92);
+}
+
+.wcdc-loader__spinner {
+	width: 100px;
+	height: 100px;
+	border: 10px solid #f3f3f3;
+	border-top-color: var(--wcdc-accent);
+	border-radius: 50%;
+	animation: wcdc-spin 1s linear infinite;
+}
+
+.wcdc-loader__message {
+	margin: 24px 0 0;
+	font-weight: 600;
+}
+
+@keyframes wcdc-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.wcdc-loader__spinner {
+		animation-duration: 3s;
+	}
+}
