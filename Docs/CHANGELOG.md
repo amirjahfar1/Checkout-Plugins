@@ -4,6 +4,9 @@ Both plugins are versioned independently. Every deploy bumps the version of each
 
 ## Main Domain Checkout (store plugin)
 
+### 2.12.0
+- Updates now come through the connected payment site. Stores need no GitHub token; a previously saved one is deleted.
+
 ### 2.11.1
 - "Update now" button on the dashboard, the Plugins screen and the plugin's pages while a newer release is out.
 
@@ -80,6 +83,9 @@ Both plugins are versioned independently. Every deploy bumps the version of each
 - Tabbed modern settings UI (Connection, Checkout, Branding, Setup guide).
 
 ## Sub Domain Checkout (payment plugin)
+
+### 2.14.0
+- Passes store plugin releases on to connected stores. Only this site needs the GitHub token.
 
 ### 2.13.1
 - "Update now" button on the dashboard, the Plugins screen and the plugin's pages while a newer release is out.

@@ -1,6 +1,6 @@
 # Releases and auto-update
 
-Each plugin is released on its own. Sites read the GitHub releases of `amirjahfar1/Checkout-Plugins`.
+Each plugin is released on its own. The payment site reads the GitHub releases of `amirjahfar1/Checkout-Plugins`; stores ask the payment site.
 
 | Plugin | Tag | Zip |
 |---|---|---|
@@ -22,8 +22,11 @@ After step 4, sites with "Update automatically" on install it within about a day
 * Both plugins talk to each other, and sites update at different times. A new version must still work with the previous version of the other plugin (add fields, do not rename or remove them). If that is impossible, raise the major version and update all sites by hand.
 * To undo a bad release, release the old code under a higher version number. Deleting a release does not downgrade sites.
 
-## Once per site
+## Who needs a GitHub token
 
-1. Install the plugin once by hand (or `deploy.sh`) at version 2.11.0 / 2.13.0 or later.
-2. Private repository: run `./set-token.sh` once (it asks for the token and saves it on both sites). For another site, create a fine-grained token at GitHub, Settings, Developer settings. Repository access: only `Checkout-Plugins`. Permissions: Contents, Read-only. Paste it in the plugin's Updates tab, or add `define( 'WCDC_GITHUB_TOKEN', '...' );` (Sub: `WCPDC_GITHUB_TOKEN`) to `wp-config.php`.
-3. Anyone who can read that token can read the whole repository. Do not give it to sites you do not control.
+Only the payment site. Stores get their updates through it, using the connection they already have, so a new store needs nothing extra.
+
+1. Run `./set-token.sh` once (or paste the token in the payment site's Updates tab, or define `WCPDC_GITHUB_TOKEN` in its `wp-config.php`). Token: fine-grained, only `Checkout-Plugins`, Contents: Read-only.
+2. When the token expires, run `./set-token.sh` again. Until then no site can update.
+
+The payment site answers `POST /wp-json/wcpdc/v1/update` (signed with the store's secret, action `update`) with the newest `main-v` version and, on install, GitHub's short-lived download address. A store only downloads addresses that belong to this repository.

@@ -1,6 +1,6 @@
 <?php
 /**
- * Updates this plugin from the releases of its GitHub repository.
+ * Updates this plugin from the releases of its GitHub repository, and passes store plugin releases to connected stores.
  *
  * @package SubDomainCheckout
  */
@@ -21,6 +21,13 @@ final class WCPDC_Updater {
 	const AUTO_OPT   = 'wcpdc_auto_update';
 
 	/**
+	 * The store plugin's releases.
+	 */
+	const STORE_PREFIX = 'main-v';
+	const STORE_ASSET  = 'main-domain-checkout.zip';
+	const STORE_CACHE  = 'wcpdc_store_release';
+
+	/**
 	 * Hook into WordPress.
 	 */
 	public function register() {
@@ -31,6 +38,7 @@ final class WCPDC_Updater {
 		add_action( 'admin_post_wcpdc_check_update', array( $this, 'handle_check' ) );
 		add_action( 'admin_post_wcpdc_save_update', array( $this, 'handle_save' ) );
 		add_action( 'admin_notices', array( $this, 'notice' ) );
+		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
 	}
 
 	/**
@@ -66,7 +74,20 @@ final class WCPDC_Updater {
 	 * @return array version, package, notes, date; or error.
 	 */
 	public static function release( $force = false ) {
-		$cached = get_site_transient( self::CACHE );
+		return self::fetch( self::TAG_PREFIX, self::ASSET, self::CACHE, $force );
+	}
+
+	/**
+	 * Newest release with a tag prefix.
+	 *
+	 * @param string $prefix Tag prefix.
+	 * @param string $zip    Name of the zip attached to the release.
+	 * @param string $cache  Transient name.
+	 * @param bool   $force  Ask GitHub again.
+	 * @return array version, package, notes, date; or error.
+	 */
+	private static function fetch( $prefix, $zip, $cache, $force ) {
+		$cached = get_site_transient( $cache );
 		if ( ! $force && is_array( $cached ) ) {
 			return $cached;
 		}
@@ -91,22 +112,22 @@ final class WCPDC_Updater {
 				$error = sprintf( __( 'GitHub answered with HTTP %d.', 'sub-domain-checkout' ), $code );
 			}
 			$result = array( 'error' => $error );
-			set_site_transient( self::CACHE, $result, 15 * MINUTE_IN_SECONDS );
+			set_site_transient( $cache, $result, 15 * MINUTE_IN_SECONDS );
 			return $result;
 		}
 
 		$best = array( 'error' => __( 'No release has been published yet.', 'sub-domain-checkout' ) );
 		foreach ( $list as $release ) {
 			$tag = isset( $release['tag_name'] ) ? (string) $release['tag_name'] : '';
-			if ( ! empty( $release['draft'] ) || ! empty( $release['prerelease'] ) || 0 !== strpos( $tag, self::TAG_PREFIX ) ) {
+			if ( ! empty( $release['draft'] ) || ! empty( $release['prerelease'] ) || 0 !== strpos( $tag, $prefix ) ) {
 				continue;
 			}
-			$version = substr( $tag, strlen( self::TAG_PREFIX ) );
+			$version = substr( $tag, strlen( $prefix ) );
 			if ( isset( $best['version'] ) && ! version_compare( $version, $best['version'], '>' ) ) {
 				continue;
 			}
 			foreach ( isset( $release['assets'] ) ? (array) $release['assets'] : array() as $asset ) {
-				if ( isset( $asset['name'], $asset['url'] ) && self::ASSET === $asset['name'] ) {
+				if ( isset( $asset['name'], $asset['url'] ) && $zip === $asset['name'] ) {
 					$best = array(
 						'version' => $version,
 						'package' => (string) $asset['url'],
@@ -117,8 +138,72 @@ final class WCPDC_Updater {
 			}
 		}
 
-		set_site_transient( self::CACHE, $best, 6 * HOUR_IN_SECONDS );
+		set_site_transient( $cache, $best, 6 * HOUR_IN_SECONDS );
 		return $best;
+	}
+
+	/**
+	 * Route that connected stores ask for their updates.
+	 */
+	public function register_routes() {
+		register_rest_route(
+			'wcpdc/v1',
+			'/update',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'store_update' ),
+				// The signed token is the authentication, checked in the callback.
+				'permission_callback' => '__return_true',
+			)
+		);
+	}
+
+	/**
+	 * Tell a connected store about its newest release and, when it is installing, where to download it. Stores need no
+	 * GitHub access of their own: the download address GitHub returns works by itself for a few minutes.
+	 *
+	 * @param WP_REST_Request $request Request with a "token" parameter.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function store_update( WP_REST_Request $request ) {
+		if ( WCPDC_Settings::rate_limited( 'update', 60 ) ) {
+			return new WP_Error( 'wcpdc_rate_limited', 'Too many requests.', array( 'status' => 429 ) );
+		}
+
+		$token = (string) $request->get_param( 'token' );
+		$store = WCPDC_Settings::find_store( WCPDC_Signer::peek( $token, 'origin' ) );
+		if ( ! $store ) {
+			return new WP_Error( 'wcpdc_unknown_store', 'This store is not registered.', array( 'status' => 404 ) );
+		}
+		$data = WCPDC_Signer::decode( $token, WCPDC_Settings::store_secrets( $store ) );
+		if ( is_wp_error( $data ) || ! isset( $data['action'] ) || 'update' !== $data['action'] ) {
+			return new WP_Error( 'wcpdc_unauthorized', 'Invalid token.', array( 'status' => 401 ) );
+		}
+
+		$download = ! empty( $data['download'] );
+		$release  = self::fetch( self::STORE_PREFIX, self::STORE_ASSET, self::STORE_CACHE, $download );
+		$result   = array( 'action' => 'update_result' );
+
+		if ( isset( $release['error'] ) ) {
+			$result['error'] = $release['error'];
+		} else {
+			$result['version'] = $release['version'];
+			$result['notes']   = mb_substr( $release['notes'], 0, 5000 );
+			$result['date']    = $release['date'];
+			if ( $download ) {
+				$response = wp_remote_get(
+					$release['package'],
+					array(
+						'timeout'     => 30,
+						'redirection' => 0,
+						'headers'     => self::headers( 'application/octet-stream' ),
+					)
+				);
+				$result['url'] = is_wp_error( $response ) ? '' : (string) wp_remote_retrieve_header( $response, 'location' );
+			}
+		}
+
+		return rest_ensure_response( array( 'token' => WCPDC_Signer::encode( $result, $store['secret'] ) ) );
 	}
 
 	/**
