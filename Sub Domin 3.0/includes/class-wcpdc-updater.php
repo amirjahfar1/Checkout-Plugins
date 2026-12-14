@@ -181,7 +181,7 @@ final class WCPDC_Updater {
 		}
 
 		$download = ! empty( $data['download'] );
-		$release  = self::fetch( self::STORE_PREFIX, self::STORE_ASSET, self::STORE_CACHE, $download );
+		$release  = self::fetch( self::STORE_PREFIX, self::STORE_ASSET, self::STORE_CACHE, $download || ! empty( $data['force'] ) );
 		$result   = array( 'action' => 'update_result' );
 
 		if ( isset( $release['error'] ) ) {

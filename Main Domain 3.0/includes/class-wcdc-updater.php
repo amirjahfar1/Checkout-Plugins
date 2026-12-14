@@ -37,9 +37,10 @@ final class WCDC_Updater {
 	 * Ask the payment site about this plugin, signed with the shared secret of the connection.
 	 *
 	 * @param bool $download Whether a download address is wanted.
+	 * @param bool $force    Whether the payment site should ask GitHub again.
 	 * @return array|WP_Error version, notes, date and url.
 	 */
-	private static function ask( $download ) {
+	private static function ask( $download, $force = false ) {
 		if ( ! WCDC_Settings::is_configured() ) {
 			return new WP_Error( 'wcdc_update', __( 'Connect this store to the payment site first.', 'main-domain-checkout' ) );
 		}
@@ -49,6 +50,7 @@ final class WCDC_Updater {
 				'action'   => 'update',
 				'origin'   => home_url( '/' ),
 				'download' => (bool) $download,
+				'force'    => (bool) $force,
 			),
 			WCDC_Settings::get( 'shared_secret' )
 		);
@@ -94,7 +96,7 @@ final class WCDC_Updater {
 			return $cached;
 		}
 
-		$answer = self::ask( false );
+		$answer = self::ask( false, $force );
 		if ( is_wp_error( $answer ) ) {
 			$result = array( 'error' => $answer->get_error_message() );
 			set_site_transient( self::CACHE, $result, 15 * MINUTE_IN_SECONDS );

@@ -4,6 +4,9 @@ Both plugins are versioned independently. Every deploy bumps the version of each
 
 ## Main Domain Checkout (store plugin)
 
+### 2.12.1
+- "Check for updates" now finds a release the moment it is published.
+
 ### 2.12.0
 - Updates now come through the connected payment site. Stores need no GitHub token; a previously saved one is deleted.
 
@@ -83,6 +86,9 @@ Both plugins are versioned independently. Every deploy bumps the version of each
 - Tabbed modern settings UI (Connection, Checkout, Branding, Setup guide).
 
 ## Sub Domain Checkout (payment plugin)
+
+### 2.14.1
+- A store's "Check for updates" asks GitHub again instead of using a remembered answer.
 
 ### 2.14.0
 - Passes store plugin releases on to connected stores. Only this site needs the GitHub token.
