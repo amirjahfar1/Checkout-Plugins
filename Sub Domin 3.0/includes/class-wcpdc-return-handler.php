@@ -93,6 +93,9 @@ final class WCPDC_Return_Handler {
 
 		$brand = $order->get_meta( '_wcpdc_brand' );
 		$name  = is_array( $brand ) && ! empty( $brand['name'] ) ? (string) $brand['name'] : (string) wp_parse_url( $store['url'], PHP_URL_HOST );
+		if ( is_array( $brand ) && ! empty( $brand['hide_name'] ) ) {
+			$name = __( 'the store', 'sub-domain-checkout' );
+		}
 
 		WCPDC_Post_Page::render(
 			$return_url,

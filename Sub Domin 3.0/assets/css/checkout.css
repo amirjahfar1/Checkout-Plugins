@@ -7,3 +7,56 @@ body.wcpdc-hide-fields form.woocommerce-checkout #order_review_heading {
 body.wcpdc-handoff .wcpdc-store-links {
 	margin: 0 0 1.5em;
 }
+
+/* One line per address the store sent; only while the form is collapsed. */
+.wcpdc-summary {
+	display: none;
+	margin: 0 0 1.5em;
+	border: 1px solid rgba(0, 0, 0, 0.15);
+	border-radius: 6px;
+	font-size: 0.95em;
+}
+
+body.wcpdc-hide-fields .wcpdc-summary {
+	display: block;
+}
+
+.wcpdc-summary__row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 12px 14px;
+}
+
+.wcpdc-summary__row + .wcpdc-summary__row {
+	border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.wcpdc-summary__body {
+	min-width: 0;
+}
+
+.wcpdc-summary__title {
+	display: block;
+	margin-bottom: 2px;
+}
+
+.wcpdc-summary__text {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.wcpdc-summary__edit {
+	flex: none;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-weight: 600;
+	text-decoration: underline;
+	cursor: pointer;
+}

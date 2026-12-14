@@ -16,6 +16,8 @@ if ( is_multisite() ) {
 		delete_option( 'wcpdc_settings' );
 		delete_option( 'wcpdc_db_version' );
 		delete_option( 'wcpdc_recent_log' );
+		delete_option( 'wcpdc_github_token' );
+		delete_option( 'wcpdc_auto_update' );
 		delete_option( 'wcpdc_last_refusal' );
 		restore_current_blog();
 	}
@@ -23,5 +25,7 @@ if ( is_multisite() ) {
 	delete_option( 'wcpdc_settings' );
 	delete_option( 'wcpdc_db_version' );
 	delete_option( 'wcpdc_recent_log' );
+	delete_option( 'wcpdc_github_token' );
+	delete_option( 'wcpdc_auto_update' );
 	delete_option( 'wcpdc_last_refusal' );
 }

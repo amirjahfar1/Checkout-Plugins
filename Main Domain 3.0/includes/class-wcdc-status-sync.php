@@ -20,6 +20,8 @@ final class WCDC_Status_Sync {
 	 */
 	public function register() {
 		add_action( self::HOOK, array( $this, 'run_stuck' ) );
+		add_action( self::HOOK, array( $this, 'run_reminders' ), 20 );
+		add_filter( 'woocommerce_cancel_unpaid_order', array( $this, 'mark_auto_cancelled' ), 99, 2 );
 		if ( ! wp_next_scheduled( self::HOOK ) ) {
 			wp_schedule_event( time() + 600, 'hourly', self::HOOK );
 		}
@@ -72,10 +74,6 @@ final class WCDC_Status_Sync {
 
 		foreach ( self::stuck_orders( 20 ) as $order ) {
 			$checks = (int) $order->get_meta( '_wcdc_status_checks' );
-			// Abandoned carts are normal: stop asking after a handful of tries.
-			if ( $checks >= 6 ) {
-				continue;
-			}
 			$order->update_meta_data( '_wcdc_status_checks', $checks + 1 );
 			$order->save();
 
@@ -112,6 +110,126 @@ final class WCDC_Status_Sync {
 	}
 
 	/**
+	 * Remember that WooCommerce (not a person) cancelled an order that had gone to the payment site, so its payment
+	 * link can still reopen it.
+	 *
+	 * @param bool     $cancel Whether WooCommerce is about to cancel it.
+	 * @param WC_Order $order  Order.
+	 * @return bool
+	 */
+	public function mark_auto_cancelled( $cancel, $order ) {
+		if ( $cancel && $order instanceof WC_Order && '' !== $order->get_meta( '_wcdc_redirected_at' ) ) {
+			$order->update_meta_data( '_wcdc_auto_cancelled', 1 );
+			$order->save();
+		}
+		return $cancel;
+	}
+
+	/**
+	 * Hourly, when switched on: one email to customers who went to pay and did not finish.
+	 */
+	public function run_reminders() {
+		if ( 'yes' !== WCDC_Settings::get( 'send_reminder' ) || ! WCDC_Settings::is_configured() ) {
+			return;
+		}
+
+		$delay  = max( 1, (int) WCDC_Settings::get( 'reminder_hours' ) ) * HOUR_IN_SECONDS;
+		$orders = wc_get_orders(
+			array(
+				'status'       => array( 'pending', 'failed', 'cancelled' ),
+				'limit'        => 20,
+				'orderby'      => 'date',
+				'order'        => 'ASC',
+				'date_created' => '>' . ( time() - 3 * DAY_IN_SECONDS ),
+				'meta_query'   => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+					array(
+						'key'     => '_wcdc_redirected_at',
+						'value'   => time() - $delay,
+						'compare' => '<',
+						'type'    => 'NUMERIC',
+					),
+					array(
+						'key'     => '_wcdc_reminded_at',
+						'compare' => 'NOT EXISTS',
+					),
+				),
+			)
+		);
+
+		foreach ( is_array( $orders ) ? $orders : array() as $order ) {
+			if ( ! $order instanceof WC_Order ) {
+				continue;
+			}
+
+			// Never chase someone who has in fact paid, or whose offline payment is being waited for.
+			$state = self::check( $order )['state'];
+			if ( 'error' === $state ) {
+				break; // Ask again next hour.
+			}
+
+			$email = $order->get_billing_email();
+			$skip  = in_array( $state, array( 'paid', 'on-hold' ), true )
+				|| ! is_email( $email )
+				|| ( $order->has_status( 'cancelled' ) && ! $order->get_meta( '_wcdc_auto_cancelled' ) )
+				|| self::bought_since( $email, $order );
+
+			$order->update_meta_data( '_wcdc_reminded_at', time() );
+			$order->save();
+
+			if ( ! $skip && self::send_reminder( $order ) ) {
+				$order->add_order_note( __( 'Payment reminder emailed to the customer.', 'main-domain-checkout' ) );
+			}
+		}
+	}
+
+	/**
+	 * Whether the customer already paid for a later order (they simply started again).
+	 *
+	 * @param string   $email Billing email.
+	 * @param WC_Order $order Unpaid order.
+	 * @return bool
+	 */
+	private static function bought_since( $email, WC_Order $order ) {
+		$later = wc_get_orders(
+			array(
+				'billing_email' => $email,
+				'status'        => wc_get_is_paid_statuses(),
+				'date_created'  => '>' . $order->get_date_created()->getTimestamp(),
+				'limit'         => 1,
+				'return'        => 'ids',
+			)
+		);
+		return ! empty( $later );
+	}
+
+	/**
+	 * The reminder itself, in the store's own WooCommerce email design.
+	 *
+	 * @param WC_Order $order Order.
+	 * @return bool
+	 */
+	private static function send_reminder( WC_Order $order ) {
+		$store = WCDC_Settings::brand();
+		$store = isset( $store['name'] ) ? $store['name'] : wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+
+		/* translators: %s: store name. */
+		$subject = sprintf( __( 'Complete your order at %s', 'main-domain-checkout' ), $store );
+		$body    = sprintf(
+			'<p>%1$s</p><p>%2$s</p><p><a href="%3$s">%4$s</a></p><p>%5$s</p>',
+			/* translators: %s: customer first name. */
+			esc_html( trim( sprintf( __( 'Hi %s,', 'main-domain-checkout' ), $order->get_billing_first_name() ) ) ),
+			/* translators: 1: order number, 2: order total, 3: store name. */
+			esc_html( sprintf( __( 'Your order #%1$s (%2$s) at %3$s is waiting for payment.', 'main-domain-checkout' ), $order->get_order_number(), html_entity_decode( wp_strip_all_tags( wc_price( $order->get_total(), array( 'currency' => $order->get_currency() ) ) ), ENT_QUOTES, 'UTF-8' ), $store ) ),
+			esc_url( WCDC_Checkout::get_redirect_url( $order ) ),
+			esc_html__( 'Complete payment', 'main-domain-checkout' ),
+			esc_html__( 'If you no longer want this order, you can ignore this email.', 'main-domain-checkout' )
+		);
+
+		$mailer = WC()->mailer();
+		return (bool) $mailer->send( $order->get_billing_email(), $subject, $mailer->wrap_message( $subject, $body ) );
+	}
+
+	/**
 	 * Orders sent to the payment site more than 15 minutes ago, still unpaid, from the last 3 days.
 	 *
 	 * @param int $limit Maximum number of orders.
@@ -131,6 +249,20 @@ final class WCDC_Status_Sync {
 						'value'   => time() - 15 * MINUTE_IN_SECONDS,
 						'compare' => '<',
 						'type'    => 'NUMERIC',
+					),
+					// Orders that used up their checks must not keep newer ones out of the list.
+					array(
+						'relation' => 'OR',
+						array(
+							'key'     => '_wcdc_status_checks',
+							'compare' => 'NOT EXISTS',
+						),
+						array(
+							'key'     => '_wcdc_status_checks',
+							'value'   => 6,
+							'compare' => '<',
+							'type'    => 'NUMERIC',
+						),
 					),
 				),
 			)

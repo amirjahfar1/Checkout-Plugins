@@ -8,7 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Applies the store's name, logo, colour and icon to checkout, and keeps this site's own emails out of the way.
+ * Applies the store's name, logo and icon to checkout, and keeps this site's own emails out of the way.
  */
 final class WCPDC_Brand {
 
@@ -60,6 +60,8 @@ final class WCPDC_Brand {
 
 		return array(
 			'name'          => $name,
+			// The name is still kept for this site's own records when the store does not want it shown.
+			'hide_name'     => ! empty( $raw['hide_name'] ),
 			'logo_url'      => self::clean_url( isset( $raw['logo_url'] ) ? $raw['logo_url'] : '' ),
 			'icon_url'      => self::clean_url( isset( $raw['icon_url'] ) ? $raw['icon_url'] : '' ),
 			'accent'        => isset( $raw['accent'] ) ? (string) sanitize_hex_color( (string) $raw['accent'] ) : '',
@@ -162,7 +164,7 @@ final class WCPDC_Brand {
 			return $title;
 		}
 		/* translators: %s: store name. */
-		return sprintf( __( 'Secure checkout - %s', 'sub-domain-checkout' ), $brand['name'] );
+		return empty( $brand['hide_name'] ) ? sprintf( __( 'Secure checkout - %s', 'sub-domain-checkout' ), $brand['name'] ) : __( 'Secure checkout', 'sub-domain-checkout' );
 	}
 
 	/**
@@ -177,7 +179,7 @@ final class WCPDC_Brand {
 	}
 
 	/**
-	 * Branded page styles, plus the store's accent colour.
+	 * Styles for the page around the checkout (header and store links).
 	 */
 	public function enqueue_assets() {
 		if ( ! function_exists( 'is_checkout' ) || ! is_checkout() ) {
@@ -189,8 +191,10 @@ final class WCPDC_Brand {
 		}
 
 		wp_enqueue_style( 'wcpdc-brand', WCPDC_URL . 'assets/css/brand.css', array(), WCPDC_VERSION );
-		if ( '' !== $brand['accent'] ) {
-			wp_add_inline_style( 'wcpdc-brand', ':root{--wcpdc-accent:' . $brand['accent'] . ';}' );
+		// A colour arrives only when the store switched it on; otherwise the button keeps this site's default.
+		// !important is needed to win against theme button styles.
+		if ( ! empty( $brand['accent'] ) ) {
+			wp_add_inline_style( 'wcpdc-brand', '.wcpdc-branded #place_order,.wcpdc-branded .button.alt,.wcpdc-branded .wc-block-components-button:not(.is-link){background:' . $brand['accent'] . '!important;border-color:' . $brand['accent'] . '!important;color:#fff!important}' );
 		}
 	}
 

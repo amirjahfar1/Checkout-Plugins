@@ -35,12 +35,19 @@ final class WCDC_Settings {
 			'show_loader'         => 'yes',
 			'send_customer_data'  => 'yes',
 			'use_custom_gateway'  => 'no',
+			'send_reminder'       => 'no',
+			'reminder_hours'      => '1',
 			'gateway_name'        => __( 'Online Payment', 'main-domain-checkout' ),
 			'gateway_description' => __( 'You will be redirected to our secure payment page.', 'main-domain-checkout' ),
 			'store_name'          => '',
 			'logo_id'             => '',
 			'accent_color'        => '',
 			'support_email'       => '',
+			'show_name'           => 'yes',
+			'show_logo'           => 'yes',
+			'show_icon'           => 'yes',
+			'show_accent'         => 'no',
+			'show_email'          => 'yes',
 		);
 	}
 
@@ -71,12 +78,14 @@ final class WCDC_Settings {
 			$logo = $icon;
 		}
 
+		// Only what is switched on in the Branding tab is sent.
 		$brand = array(
 			'name'          => $name,
-			'logo_url'      => $logo,
-			'icon_url'      => $icon,
-			'accent'        => self::get( 'accent_color' ),
-			'support_email' => self::get( 'support_email' ),
+			'hide_name'     => 'yes' === self::get( 'show_name' ) ? '' : '1',
+			'logo_url'      => 'yes' === self::get( 'show_logo' ) ? $logo : '',
+			'icon_url'      => 'yes' === self::get( 'show_icon' ) ? $icon : '',
+			'accent'        => 'yes' === self::get( 'show_accent' ) ? self::get( 'accent_color' ) : '',
+			'support_email' => 'yes' === self::get( 'show_email' ) ? self::get( 'support_email' ) : '',
 		);
 
 		return array_filter(

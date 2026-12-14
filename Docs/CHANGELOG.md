@@ -4,6 +4,23 @@ Both plugins are versioned independently. Every deploy bumps the version of each
 
 ## Main Domain Checkout (store plugin)
 
+### 2.11.1
+- "Update now" button on the dashboard, the Plugins screen and the plugin's pages while a newer release is out.
+
+### 2.11.0
+- New: updates from GitHub releases, installed automatically (can be switched off).
+- New Updates tab with a "Check for updates" button that installs a newer release at once.
+
+### 2.10.0
+- Branding tab: a show/hide switch for the store name, logo, site icon, button colour and support email. Only what is switched on appears on the payment page. The button colour is off by default.
+
+### 2.9.0
+- New: optional payment reminder email for customers who went to pay and did not finish (Checkout tab, off by default). Its link takes them straight back to payment, on any device.
+- "Pay" links on unpaid orders (My account, order emails) now go to the payment site instead of the store's own pay page.
+- A payment link still works when WooCommerce cancelled the order for not being paid in time (up to 3 days).
+- The redirect page shows the store's logo or name.
+- Fixed: abandoned orders that had used up their automatic checks could stop newer orders from being checked.
+
 ### 2.8.0
 - When the payment site is not accepting the store's payments (paused, limit reached, order outside min/max), the customer sees the reason at the top of the cart and checkout pages (classic and block), and cannot place the order: the classic checkout shows it as an error, the block checkout refuses the order before payment. Nobody is sent to the payment site just to be turned away.
 - Health check shows whether the payment site is currently turning this store's customers away.
@@ -63,6 +80,37 @@ Both plugins are versioned independently. Every deploy bumps the version of each
 - Tabbed modern settings UI (Connection, Checkout, Branding, Setup guide).
 
 ## Sub Domain Checkout (payment plugin)
+
+### 2.13.1
+- "Update now" button on the dashboard, the Plugins screen and the plugin's pages while a newer release is out.
+- Payment page is at most 1100px wide.
+
+### 2.13.0
+- New: updates from GitHub releases, installed automatically (can be switched off).
+- New Updates tab with a "Check for updates" button that installs a newer release at once.
+
+### 2.12.0
+- Follows the store's branding switches: hidden items are not shown, and the store's button colour is applied only when the store switched it on. Update both plugins together.
+
+### 2.11.0
+- Checkout fields, form and buttons use the payment site's own default look. The plugin only styles the header, store links and footer. The store's accent colour is no longer applied.
+- New footer on the payment page: who is being paid, the store's support email and a link back.
+- A customer who returns after the hand-off expired is sent through their store and lands on the same order again.
+- A visitor who came from a store and then adds one of this site's own products gets a normal checkout.
+- Fixed: a gateway with an order or amount limit could not take its last allowed order.
+- Fixed: the hourly safety net cut short the 2 to 24 hour confirmation retries.
+- Fixed: a refund made while a confirmation was being sent could go unreported.
+- Fixed: confirmations that can never be sent could block newer ones from being re-queued.
+- Fixed: a paused store could still take payment from customers already on the checkout.
+- Fixed: downloadable products can no longer carry a store's order.
+- Fixed: rate limit counter did not reset under steady traffic; an already paid store order is found even if a newer unpaid copy exists.
+
+### 2.10.1
+- The collapsed details now have a "Billing details" heading. When the store sends a shipping address that differs from billing, a separate "Shipping details" line is shown too (the full form already carries both addresses when Edit is pressed).
+
+### 2.10.0
+- Checkout from the store now shows the billing form collapsed into a one-line summary (name, email, phone, address) with an Edit button that opens the full form. The form also opens by itself on any checkout error or failed payment.
+- The form is collapsed whenever the store sent at least a name and email (before, it needed a complete address and phone too, so the full form was often still visible).
 
 
 ### 2.9.2

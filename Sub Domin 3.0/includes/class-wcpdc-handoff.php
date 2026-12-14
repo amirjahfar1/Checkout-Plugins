@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 final class WCPDC_Handoff {
 
 	const SESSION_KEY = 'wcpdc_handoff';
+	const RESUME_KEY  = 'wcpdc_resume';
 	const MAX_AGE     = 7200;
 
 	/**
@@ -28,6 +29,7 @@ final class WCPDC_Handoff {
 	public function register() {
 		add_action( 'template_redirect', array( $this, 'maybe_start' ), 5 );
 		add_action( 'template_redirect', array( $this, 'redirect_cart_page' ), 6 );
+		add_action( 'template_redirect', array( $this, 'resume_at_store' ), 7 );
 		add_action( 'woocommerce_before_calculate_totals', array( $this, 'apply_item_prices' ), 20 );
 		add_action( 'woocommerce_cart_calculate_fees', array( $this, 'add_fees' ) );
 		add_filter( 'woocommerce_cart_item_name', array( $this, 'cart_item_name' ), 10, 2 );
@@ -36,6 +38,7 @@ final class WCPDC_Handoff {
 		add_filter( 'wc_get_price_decimals', array( $this, 'store_decimals' ), 99 );
 		add_filter( 'woocommerce_get_cart_item_from_session', array( $this, 'restore_item_from_session' ), 20, 2 );
 		add_action( 'woocommerce_cart_loaded_from_session', array( $this, 'drop_expired_cart' ) );
+		add_action( 'woocommerce_add_to_cart', array( $this, 'leave_for_own_shopping' ), 10, 6 );
 		add_filter( 'woocommerce_can_reduce_order_stock', array( $this, 'skip_stock_reduction' ), 10, 2 );
 		add_filter( 'woocommerce_checkout_registration_enabled', array( $this, 'no_signup' ) );
 		add_filter( 'woocommerce_checkout_registration_required', array( $this, 'no_signup' ) );
@@ -53,6 +56,7 @@ final class WCPDC_Handoff {
 		add_action( 'woocommerce_checkout_create_order_line_item', array( $this, 'name_order_item' ), 10, 3 );
 		add_action( 'woocommerce_admin_order_data_after_order_details', array( $this, 'render_admin_order_info' ) );
 		add_filter( 'body_class', array( $this, 'body_class' ) );
+		add_action( 'woocommerce_checkout_before_customer_details', array( $this, 'render_details_summary' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 	}
 
@@ -103,7 +107,63 @@ final class WCPDC_Handoff {
 		if ( ! is_array( $handoff ) || empty( $handoff['created'] ) || time() - (int) $handoff['created'] > self::MAX_AGE ) {
 			$cart->empty_cart( false );
 			self::clear();
+			// The store can start this payment again with a fresh link.
+			if ( is_array( $handoff ) && ! empty( $handoff['store_url'] ) && ! empty( $handoff['order_id'] ) && ! empty( $handoff['order_key'] ) ) {
+				WC()->session->set(
+					self::RESUME_KEY,
+					add_query_arg(
+						array(
+							'wcdc_go' => (int) $handoff['order_id'],
+							'key'     => rawurlencode( $handoff['order_key'] ),
+						),
+						trailingslashit( $handoff['store_url'] )
+					)
+				);
+			}
 		}
+	}
+
+	/**
+	 * A customer who left and came back after the hand-off expired would find an empty checkout on a site they do not
+	 * know. Send them to their store once, which brings them straight back with the same order.
+	 */
+	public function resume_at_store() {
+		if ( ! function_exists( 'is_checkout' ) || ! ( is_checkout() || is_cart() ) || is_wc_endpoint_url() || ! WC()->session || ! WC()->cart || ! WC()->cart->is_empty() ) {
+			return;
+		}
+		$url = WC()->session->get( self::RESUME_KEY );
+		if ( ! is_string( $url ) || '' === $url ) {
+			return;
+		}
+		WC()->session->set( self::RESUME_KEY, null );
+		wp_redirect( $url ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- address of the registered store.
+		exit;
+	}
+
+	/**
+	 * A visitor who came from a store and then adds one of this site's own products is shopping here now: take the
+	 * store's items out and end the hand-off, so the two are never paid together and this checkout behaves normally.
+	 *
+	 * @param string $key            Cart item key.
+	 * @param int    $product_id     Product ID.
+	 * @param int    $quantity       Quantity.
+	 * @param int    $variation_id   Variation ID.
+	 * @param array  $variation      Variation attributes.
+	 * @param array  $cart_item_data Extra cart item data.
+	 */
+	public function leave_for_own_shopping( $key, $product_id, $quantity, $variation_id, $variation, $cart_item_data ) {
+		if ( ! empty( $cart_item_data['wcpdc_item'] ) || ! WC()->session || ! is_array( WC()->session->get( self::SESSION_KEY ) ) ) {
+			return;
+		}
+
+		foreach ( WC()->cart->get_cart() as $item_key => $cart_item ) {
+			if ( ! empty( $cart_item['wcpdc_item'] ) ) {
+				WC()->cart->remove_cart_item( $item_key );
+			}
+		}
+		self::clear();
+		// The unpaid store order must not be reused for this site's own purchase.
+		WC()->session->set( 'order_awaiting_payment', null );
 	}
 
 	/**
@@ -200,6 +260,7 @@ final class WCPDC_Handoff {
 	public static function clear() {
 		if ( function_exists( 'WC' ) && WC()->session ) {
 			WC()->session->set( self::SESSION_KEY, null );
+			WC()->session->set( self::RESUME_KEY, null );
 		}
 	}
 
@@ -403,7 +464,7 @@ final class WCPDC_Handoff {
 	private function find_existing_order( array $store, $order_id, $order_key ) {
 		$orders = wc_get_orders(
 			array(
-				'limit'      => 1,
+				'limit'      => 10,
 				'orderby'    => 'date',
 				'order'      => 'DESC',
 				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
@@ -415,11 +476,20 @@ final class WCPDC_Handoff {
 			)
 		);
 
-		if ( empty( $orders ) || ! $orders[0] instanceof WC_Order ) {
-			return null;
+		$newest = null;
+		foreach ( (array) $orders as $order ) {
+			if ( ! $order instanceof WC_Order || ! hash_equals( (string) $order->get_meta( '_wcpdc_store_order_key' ), (string) $order_key ) ) {
+				continue;
+			}
+			if ( $order->is_paid() ) {
+				return $order;
+			}
+			if ( null === $newest ) {
+				$newest = $order;
+			}
 		}
 
-		return hash_equals( (string) $orders[0]->get_meta( '_wcpdc_store_order_key' ), (string) $order_key ) ? $orders[0] : null;
+		return $newest;
 	}
 
 	/**
@@ -799,15 +869,7 @@ final class WCPDC_Handoff {
 			return $checked;
 		}
 
-		foreach ( array( 'first_name', 'last_name', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country' ) as $field ) {
-			$billing  = isset( $handoff['billing'][ $field ] ) ? $handoff['billing'][ $field ] : '';
-			$shipping = isset( $handoff['shipping'][ $field ] ) ? $handoff['shipping'][ $field ] : '';
-			if ( $billing !== $shipping ) {
-				return true;
-			}
-		}
-
-		return false;
+		return $this->shipping_differs( $handoff );
 	}
 
 	/**
@@ -893,7 +955,7 @@ final class WCPDC_Handoff {
 		if ( $handoff ) {
 			$classes[] = 'wcpdc-handoff';
 			// Hidden only on the first visit; after any attempt (e.g. a declined card) the form stays open for corrections.
-			if ( empty( $handoff['attempted'] ) && $this->details_complete( $handoff ) && 'yes' === WCPDC_Settings::get( 'hide_customer_fields' ) ) {
+			if ( $this->should_hide_fields( $handoff ) ) {
 				$classes[] = 'wcpdc-hide-fields';
 			}
 		}
@@ -907,12 +969,92 @@ final class WCPDC_Handoff {
 	 * @return bool
 	 */
 	private function details_complete( array $handoff ) {
-		foreach ( array( 'first_name', 'last_name', 'address_1', 'city', 'country', 'email', 'phone' ) as $field ) {
+		// Anything else the checkout needs is validated on submit; an error reopens the form automatically.
+		foreach ( array( 'first_name', 'email' ) as $field ) {
 			if ( empty( $handoff['billing'][ $field ] ) ) {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Whether the billing form starts collapsed behind the one-line summary.
+	 *
+	 * @param array $handoff Handoff data.
+	 * @return bool
+	 */
+	private function should_hide_fields( array $handoff ) {
+		return empty( $handoff['attempted'] ) && 'yes' === WCPDC_Settings::get( 'hide_customer_fields' ) && $this->details_complete( $handoff );
+	}
+
+	/**
+	 * One line per address the store sent, with an Edit button that opens the full form.
+	 *
+	 * The shipping line appears only when the shipping address differs from billing.
+	 */
+	public function render_details_summary() {
+		$handoff = self::get();
+		if ( ! $handoff || ! $this->should_hide_fields( $handoff ) ) {
+			return;
+		}
+
+		$billing = $this->address_line( $handoff['billing'], true );
+		$ship    = $this->shipping_differs( $handoff ) ? $this->address_line( $handoff['shipping'], false ) : '';
+
+		echo '<div class="wcpdc-summary">';
+		printf(
+			'<div class="wcpdc-summary__row"><div class="wcpdc-summary__body"><strong class="wcpdc-summary__title">%1$s</strong><span class="wcpdc-summary__text">%2$s</span></div> <button type="button" class="wcpdc-summary__edit">%3$s</button></div>',
+			esc_html__( 'Billing details', 'sub-domain-checkout' ),
+			esc_html( $billing ),
+			esc_html__( 'Edit', 'sub-domain-checkout' )
+		);
+		if ( '' !== $ship ) {
+			printf(
+				'<div class="wcpdc-summary__row"><div class="wcpdc-summary__body"><strong class="wcpdc-summary__title">%1$s</strong><span class="wcpdc-summary__text">%2$s</span></div></div>',
+				esc_html__( 'Shipping details', 'sub-domain-checkout' ),
+				esc_html( $ship )
+			);
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * Address as one line of text.
+	 *
+	 * @param array $address      Address fields.
+	 * @param bool  $with_contact Include email and phone.
+	 * @return string
+	 */
+	private function address_line( array $address, $with_contact ) {
+		$parts = array( trim( ( isset( $address['first_name'] ) ? $address['first_name'] : '' ) . ' ' . ( isset( $address['last_name'] ) ? $address['last_name'] : '' ) ) );
+		$keys  = $with_contact ? array( 'email', 'phone', 'address_1', 'city', 'postcode', 'country' ) : array( 'address_1', 'city', 'postcode', 'country' );
+		foreach ( $keys as $key ) {
+			if ( ! empty( $address[ $key ] ) ) {
+				$parts[] = $address[ $key ];
+			}
+		}
+		return implode( ', ', array_filter( array_map( 'wc_clean', $parts ) ) );
+	}
+
+	/**
+	 * Whether the store sent a shipping address that differs from billing.
+	 *
+	 * @param array $handoff Handoff data.
+	 * @return bool
+	 */
+	private function shipping_differs( array $handoff ) {
+		if ( empty( $handoff['shipping']['address_1'] ) ) {
+			return false;
+		}
+		foreach ( array( 'first_name', 'last_name', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country' ) as $field ) {
+			$billing  = isset( $handoff['billing'][ $field ] ) ? $handoff['billing'][ $field ] : '';
+			$shipping = isset( $handoff['shipping'][ $field ] ) ? $handoff['shipping'][ $field ] : '';
+			if ( $billing !== $shipping ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

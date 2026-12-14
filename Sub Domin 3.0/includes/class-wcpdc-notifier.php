@@ -62,9 +62,21 @@ final class WCPDC_Notifier {
 		}, WCPDC_Ledger::paid_statuses() ) );
 		$limit = gmdate( 'Y-m-d H:i:s', time() - 30 * MINUTE_IN_SECONDS );
 
-		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT order_id FROM {$table} WHERE status IN ({$paid}) AND notify_status IN ('', 'pending') AND order_id > 0 AND updated_at < %s ORDER BY id ASC LIMIT 20", $limit ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT order_id FROM {$table} WHERE status IN ({$paid}) AND notify_status IN ('', 'pending') AND order_id > 0 AND updated_at < %s AND (notify_next IS NULL OR notify_next < %s) ORDER BY id ASC LIMIT 20", $limit, $limit ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		foreach ( (array) $ids as $order_id ) {
+			$order = wc_get_order( (int) $order_id );
+			if ( $order instanceof WC_Order && '' !== $order->get_meta( '_wcpdc_store_url' ) ) {
+				$ref = WCPDC_Ledger::ref( $order->get_meta( '_wcpdc_store_url' ), $order->get_meta( '_wcpdc_store_order_id' ) );
+				if ( '' === $order->get_meta( '_wcpdc_notify_url' ) ) {
+					WCPDC_Ledger::set_notify( $ref, array( 'notify_status' => 'failed', 'notify_error' => 'The store sent no notify address.' ) );
+					continue;
+				}
+				if ( empty( self::pending_events( $order ) ) ) {
+					WCPDC_Ledger::set_notify( $ref, array( 'notify_status' => 'sent' ) );
+					continue;
+				}
+			}
 			WCPDC_Plugin::log( sprintf( 'Re-queued the confirmation for payment order %d (it had not been sent).', $order_id ), 'info' );
 			$this->queue( (int) $order_id );
 		}
@@ -106,7 +118,7 @@ final class WCPDC_Notifier {
 		}
 
 		if ( function_exists( 'as_enqueue_async_action' ) ) {
-			as_enqueue_async_action( self::HOOK, array( $order_id ), self::GROUP, true );
+			as_enqueue_async_action( self::HOOK, array( $order_id ), self::GROUP, false );
 		} else {
 			wp_schedule_single_event( time(), self::HOOK, array( $order_id ) );
 		}

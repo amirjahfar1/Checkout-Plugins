@@ -17,6 +17,33 @@ final class WCDC_Redirect {
 	 */
 	public function register() {
 		add_action( 'template_redirect', array( $this, 'maybe_go' ), 1 );
+		add_action( 'template_redirect', array( $this, 'maybe_resume_from_pay_page' ), 2 );
+	}
+
+	/**
+	 * "Pay" links (My account, order emails) open the store's pay page, which cannot take this payment. Send orders
+	 * that went to the payment site back there.
+	 */
+	public function maybe_resume_from_pay_page() {
+		if ( ! function_exists( 'is_wc_endpoint_url' ) || ! is_wc_endpoint_url( 'order-pay' ) || ! WCDC_Settings::is_configured() || WCDC_Settings::payment_currency_mismatch() ) {
+			return;
+		}
+
+		$key   = isset( $_GET['key'] ) ? wc_clean( wp_unslash( $_GET['key'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the order key is the credential.
+		$order = wc_get_order( absint( get_query_var( 'order-pay' ) ) );
+		if ( ! $order || '' === $key || ! hash_equals( $order->get_order_key(), (string) $key ) ) {
+			return;
+		}
+		if ( '' === $order->get_meta( '_wcdc_redirected_at' ) || ! $order->has_status( array( 'pending', 'failed' ) ) ) {
+			return;
+		}
+		// With the separate payment method, a customer who switched to another one keeps the normal pay page.
+		if ( 'yes' === WCDC_Settings::get( 'use_custom_gateway' ) && 'wcdc_gateway' !== $order->get_payment_method() ) {
+			return;
+		}
+
+		wp_safe_redirect( WCDC_Checkout::get_redirect_url( $order ) );
+		exit;
 	}
 
 	/**
@@ -40,6 +67,11 @@ final class WCDC_Redirect {
 		if ( $order->is_paid() ) {
 			wp_safe_redirect( $order->get_checkout_order_received_url() );
 			exit;
+		}
+		// WooCommerce cancelled it for not being paid in time, and the customer has now come back to pay.
+		if ( $order->has_status( 'cancelled' ) && $order->get_meta( '_wcdc_auto_cancelled' ) && $order->get_date_created() && $order->get_date_created()->getTimestamp() > time() - 3 * DAY_IN_SECONDS ) {
+			$order->delete_meta_data( '_wcdc_auto_cancelled' );
+			$order->update_status( 'pending', __( 'Reopened: the customer came back to pay.', 'main-domain-checkout' ) );
 		}
 		if ( WCDC_Settings::payment_currency_mismatch() ) {
 			WCDC_Plugin::log( 'Not sending the customer to the payment site: its currency differs from this store\'s.' );
@@ -69,7 +101,8 @@ final class WCDC_Redirect {
 			),
 			__( 'Redirecting to secure payment…', 'main-domain-checkout' ),
 			wc_get_cart_url(),
-			__( 'Back to cart', 'main-domain-checkout' )
+			__( 'Back to cart', 'main-domain-checkout' ),
+			WCDC_Settings::brand()
 		);
 	}
 

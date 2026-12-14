@@ -161,6 +161,7 @@ final class WCDC_Admin {
 			'branding'   => __( 'Branding', 'main-domain-checkout' ),
 			'health'     => __( 'Health check', 'main-domain-checkout' ),
 			'guide'      => __( 'Setup guide', 'main-domain-checkout' ),
+			'updates'    => __( 'Updates', 'main-domain-checkout' ),
 		);
 	}
 
@@ -208,10 +209,15 @@ final class WCDC_Admin {
 			$out['gateway_name']        = '' !== $out['gateway_name'] ? $out['gateway_name'] : $defaults['gateway_name'];
 			$out['gateway_description'] = '' !== $out['gateway_description'] ? $out['gateway_description'] : $defaults['gateway_description'];
 
-			foreach ( array( 'show_loader', 'send_customer_data', 'use_custom_gateway' ) as $key ) {
+			$out['reminder_hours'] = (string) max( 1, min( 48, isset( $input['reminder_hours'] ) ? absint( $input['reminder_hours'] ) : 1 ) );
+
+			foreach ( array( 'show_loader', 'send_customer_data', 'use_custom_gateway', 'send_reminder' ) as $key ) {
 				$out[ $key ] = ( isset( $input[ $key ] ) && 'yes' === $input[ $key ] ) ? 'yes' : 'no';
 			}
 		} elseif ( 'branding' === $tab ) {
+			foreach ( array( 'show_name', 'show_logo', 'show_icon', 'show_accent', 'show_email' ) as $key ) {
+				$out[ $key ] = ( isset( $input[ $key ] ) && 'yes' === $input[ $key ] ) ? 'yes' : 'no';
+			}
 			$logo_id              = isset( $input['logo_id'] ) ? absint( $input['logo_id'] ) : 0;
 			$out['logo_id']       = $logo_id ? (string) $logo_id : '';
 			$out['store_name']    = isset( $input['store_name'] ) ? sanitize_text_field( $input['store_name'] ) : '';
@@ -333,6 +339,8 @@ final class WCDC_Admin {
 					$this->render_health_tab();
 				} elseif ( 'guide' === $tab ) {
 					$this->render_guide_tab();
+				} elseif ( 'updates' === $tab ) {
+					WCDC_Updater::render_tab();
 				} else {
 					$this->render_connection_tab();
 				}
@@ -718,6 +726,21 @@ final class WCDC_Admin {
 				</div>
 			</div>
 
+			<div class="wcdc-field">
+				<div>
+					<div class="wcdc-field__title"><?php esc_html_e( 'Abandoned payments', 'main-domain-checkout' ); ?></div>
+					<p class="wcdc-field__desc"><?php esc_html_e( 'For customers who placed the order but did not pay.', 'main-domain-checkout' ); ?></p>
+				</div>
+				<div class="wcdc-field__control">
+					<?php $this->switch_field( 'send_reminder', __( 'Email a payment reminder', 'main-domain-checkout' ), __( 'One email from this store, with a link that takes the customer straight back to payment.', 'main-domain-checkout' ) ); ?>
+					<div>
+						<label class="wcdc-label" for="wcdc-reminder-hours"><?php esc_html_e( 'Send after (hours)', 'main-domain-checkout' ); ?></label>
+						<input type="number" min="1" max="48" id="wcdc-reminder-hours" name="<?php echo esc_attr( $opt ); ?>[reminder_hours]" value="<?php echo esc_attr( WCDC_Settings::get( 'reminder_hours' ) ); ?>" />
+						<p class="wcdc-hint"><?php esc_html_e( 'Checked once an hour, so the email can go out up to an hour later.', 'main-domain-checkout' ); ?></p>
+					</div>
+				</div>
+			</div>
+
 			<div class="wcdc-actions">
 				<button type="submit" class="wcdc-btn wcdc-btn--primary"><?php esc_html_e( 'Save changes', 'main-domain-checkout' ); ?></button>
 			</div>
@@ -753,6 +776,7 @@ final class WCDC_Admin {
 				<div class="wcdc-field__control">
 					<input type="text" id="wcdc-store-name" name="<?php echo esc_attr( $opt ); ?>[store_name]" value="<?php echo esc_attr( $name ); ?>" placeholder="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" />
 					<p class="wcdc-hint"><?php esc_html_e( 'Leave empty to use the site title.', 'main-domain-checkout' ); ?></p>
+					<?php $this->switch_field( 'show_name', __( 'Show the store name', 'main-domain-checkout' ), __( 'In the header, footer and browser tab.', 'main-domain-checkout' ) ); ?>
 				</div>
 			</div>
 
@@ -766,6 +790,10 @@ final class WCDC_Admin {
 						<button type="button" class="wcdc-btn wcdc-btn--ghost" id="wcdc-logo-remove"><?php esc_html_e( 'Remove', 'main-domain-checkout' ); ?></button>
 					</div>
 					<p class="wcdc-hint"><?php esc_html_e( 'Leave empty to use your theme logo, then the site icon.', 'main-domain-checkout' ); ?></p>
+					<?php
+					$this->switch_field( 'show_logo', __( 'Show the logo', 'main-domain-checkout' ), __( 'On the payment page and the redirect screen.', 'main-domain-checkout' ) );
+					$this->switch_field( 'show_icon', __( 'Show the site icon', 'main-domain-checkout' ), __( 'The small icon in the browser tab.', 'main-domain-checkout' ) );
+					?>
 				</div>
 			</div>
 
@@ -774,13 +802,17 @@ final class WCDC_Admin {
 					<p class="wcdc-field__desc"><?php esc_html_e( 'The pay button on the payment page.', 'main-domain-checkout' ); ?></p></div>
 				<div class="wcdc-field__control">
 					<input type="text" id="wcdc-accent" class="wcdc-color-field" name="<?php echo esc_attr( $opt ); ?>[accent_color]" value="<?php echo esc_attr( $accent ); ?>" />
+					<?php $this->switch_field( 'show_accent', __( 'Use this colour on the pay button', 'main-domain-checkout' ), __( 'Off keeps the payment site\'s default button.', 'main-domain-checkout' ) ); ?>
 				</div>
 			</div>
 
 			<div class="wcdc-field">
 				<div class="wcdc-field__title"><label for="wcdc-support"><?php esc_html_e( 'Support email', 'main-domain-checkout' ); ?></label>
 					<p class="wcdc-field__desc"><?php esc_html_e( 'Optional.', 'main-domain-checkout' ); ?></p></div>
-				<div class="wcdc-field__control"><input type="email" id="wcdc-support" name="<?php echo esc_attr( $opt ); ?>[support_email]" value="<?php echo esc_attr( WCDC_Settings::get( 'support_email' ) ); ?>" /></div>
+				<div class="wcdc-field__control">
+					<input type="email" id="wcdc-support" name="<?php echo esc_attr( $opt ); ?>[support_email]" value="<?php echo esc_attr( WCDC_Settings::get( 'support_email' ) ); ?>" />
+					<?php $this->switch_field( 'show_email', __( 'Show the support email', 'main-domain-checkout' ), __( 'At the bottom of the payment page.', 'main-domain-checkout' ) ); ?>
+				</div>
 			</div>
 
 			<div class="wcdc-actions">

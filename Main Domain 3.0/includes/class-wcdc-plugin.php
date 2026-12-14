@@ -53,6 +53,7 @@ final class WCDC_Plugin {
 	 */
 	public static function boot() {
 		add_action( 'init', array( __CLASS__, 'load_textdomain' ) );
+		( new WCDC_Updater() )->register();
 
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			add_action( 'admin_notices', array( __CLASS__, 'missing_woocommerce_notice' ) );

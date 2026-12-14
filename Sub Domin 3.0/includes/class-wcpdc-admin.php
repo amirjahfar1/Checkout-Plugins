@@ -176,6 +176,7 @@ final class WCPDC_Admin {
 			'gateways' => __( 'Gateways & limits', 'sub-domain-checkout' ),
 			'health'   => __( 'Health check', 'sub-domain-checkout' ),
 			'guide'    => __( 'Setup guide', 'sub-domain-checkout' ),
+			'updates'  => __( 'Updates', 'sub-domain-checkout' ),
 		);
 	}
 
@@ -329,6 +330,8 @@ final class WCPDC_Admin {
 					$this->render_health_tab();
 				} elseif ( 'guide' === $tab ) {
 					$this->render_guide_tab();
+				} elseif ( 'updates' === $tab ) {
+					WCPDC_Updater::render_tab();
 				} else {
 					$this->render_stores_tab( $created );
 				}

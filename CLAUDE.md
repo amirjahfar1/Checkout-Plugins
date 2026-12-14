@@ -44,7 +44,7 @@ Each plugin goes ONLY to its own site. Never cross-deploy.
 ## Versions and file hygiene
 - Every deploy bumps the version of each plugin that changed: patch for fixes/UI tweaks (2.1.1 -> 2.1.2), minor for new features (2.1.x -> 2.2.0). Never redeploy under the same version.
 - Bump in TWO places per plugin: the `Version:` line in the main plugin file header and the `WCDC_VERSION` / `WCPDC_VERSION` constant right below it (they are used as the asset cache-buster). Then add an entry to `Docs/CHANGELOG.md`. The version is shown in the header of each plugin's admin pages (`v2.x.y` badge next to the title), so the user can see which version is running.
-- Current: Main Domain Checkout 2.8.0 (`main-domain-checkout.php`), Sub Domain Checkout 2.9.2 (`sub-domain-checkout.php`).
+- Current: Main Domain Checkout 2.11.1 (`main-domain-checkout.php`), Sub Domain Checkout 2.13.1 (`sub-domain-checkout.php`).
 - Plugin folders contain runtime files only: main file, `includes/`, `assets/`, `templates/` (if used), `uninstall.php`. No readme.txt, .pot, docs, zips, notes or backups inside them. Documentation lives in `Docs/` at the project root (PROTOCOL.md, setup guides, CHANGELOG.md). Delete a file from the plugin folder when nothing loads it; `deploy.sh` uses `--delete`, so the live site follows.
 
 ## GitHub
@@ -52,3 +52,6 @@ Each plugin goes ONLY to its own site. Never cross-deploy.
 - Push to GitHub ONLY when the user says so (for example "github py update kro"). Never push on your own, and never as part of a deploy.
 - When asked: make sure versions and `Docs/CHANGELOG.md` are current, run the lint and the missing-file check, then `git add -A`, commit with a short message that names the plugin versions (for example "Main 2.8.0, Sub 2.9.2: <summary>"), and `git push origin main`. Tell the user the commit and what was pushed.
 - Never commit passwords, keys, tokens or the `~/.ssh` folder. Do not force-push.
+
+## Releases (auto-update)
+- Installed sites update from GitHub releases. Steps and rules: `Docs/RELEASES.md`. Run `./release.sh <main|sub|all>` ONLY when the user asks for a release.

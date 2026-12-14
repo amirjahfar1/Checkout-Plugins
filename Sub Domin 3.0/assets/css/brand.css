@@ -1,11 +1,10 @@
+/* Only the page around the checkout is styled here. Fields, form and buttons keep this site's default look. */
 .wcpdc-branded {
 	margin: 0;
-	background: #fff;
-	color: #1f2937;
-	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 .wcpdc-header {
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 	border-bottom: 1px solid #e5e7eb;
 }
 
@@ -14,7 +13,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 12px;
-	max-width: 760px;
+	max-width: 1100px;
 	margin: 0 auto;
 	padding: 14px 20px;
 }
@@ -63,21 +62,8 @@
 
 .wcpdc-container {
 	box-sizing: border-box;
-	max-width: 760px;
+	max-width: 1100px;
 	margin: 0 auto;
-}
-
-/* Pay button and links use the store's accent colour. !important is needed to win against theme button styles. */
-.wcpdc-branded #place_order,
-.wcpdc-branded .button.alt,
-.wcpdc-branded .wc-block-components-button:not(.is-link) {
-	background: var(--wcpdc-accent, #111827) !important;
-	border-color: var(--wcpdc-accent, #111827) !important;
-	color: #fff !important;
-}
-
-.wcpdc-branded .woocommerce a:not(.button) {
-	color: var(--wcpdc-accent, #111827);
 }
 
 .wcpdc-branded .wcpdc-store-links {
@@ -97,42 +83,25 @@
 	border-radius: 6px;
 }
 
-@media (max-width: 600px) {
-	.wcpdc-main {
-		padding: 16px 12px 32px;
-	}
-}
-
-/* The block checkout shows the order summary twice (top and bottom) when narrower than 920px: give it room. */
-.wcpdc-container:has(.wp-block-woocommerce-checkout) {
-	max-width: 1040px;
-}
-
-/* WooCommerce messages (missing fields, declined payments) must always be readable. */
-.wcpdc-branded .woocommerce-error,
-.wcpdc-branded .woocommerce-message,
-.wcpdc-branded .woocommerce-info {
-	display: block;
-}
-
-.wcpdc-branded .woocommerce-error {
-	padding: 12px 16px 12px 36px;
-	color: #991b1b;
-	background: #fef2f2;
-	border: 1px solid #fecaca;
-	border-radius: 6px;
-}
-
-/* ---------- Phones and small tablets: tighter, even spacing ---------- */
-.wcpdc-branded .wcpdc-container > p:empty,
-.wcpdc-branded .wp-block-woocommerce-checkout-express-payment-block:empty,
-.wcpdc-branded .wp-block-woocommerce-checkout-additional-information-block:empty {
+.wcpdc-branded .wcpdc-container > p:empty {
 	display: none;
 	margin: 0;
 }
 
-.wcpdc-branded .wcpdc-container > :last-child {
-	margin-bottom: 0;
+.wcpdc-footer {
+	padding: 20px;
+	color: #6b7280;
+	font-size: 13px;
+	text-align: center;
+	border-top: 1px solid #e5e7eb;
+}
+
+.wcpdc-footer p {
+	margin: 0 0 4px;
+}
+
+.wcpdc-footer a {
+	color: inherit;
 }
 
 @media (max-width: 782px) {
@@ -146,87 +115,5 @@
 
 	.wcpdc-branded .wcpdc-store-links {
 		margin: 0 0 12px;
-	}
-
-	/* Block checkout */
-	.wcpdc-branded .wp-block-woocommerce-checkout {
-		margin: 0;
-		padding: 0;
-	}
-
-	.wcpdc-branded .wc-block-components-sidebar-layout {
-		gap: 0;
-	}
-
-	.wcpdc-branded .wc-block-components-sidebar-layout .wc-block-components-main,
-	.wcpdc-branded .wc-block-checkout__main {
-		margin-bottom: 0;
-		padding-right: 0;
-		padding-bottom: 0;
-	}
-
-	.wcpdc-branded .wc-block-components-sidebar-layout .wc-block-components-sidebar,
-	.wcpdc-branded .wc-block-checkout__sidebar {
-		margin-top: 0;
-		padding-left: 0;
-	}
-
-	.wcpdc-branded .wc-block-components-checkout-step {
-		margin: 0 0 14px;
-		padding-bottom: 0;
-	}
-
-	.wcpdc-branded .wc-block-components-checkout-step__container {
-		margin-top: 8px;
-	}
-
-	.wcpdc-branded .wc-block-components-checkout-step__heading {
-		margin: 0 0 8px;
-	}
-
-	.wcpdc-branded .wc-block-checkout__actions {
-		margin: 8px 0 0;
-		padding: 0;
-	}
-
-	.wcpdc-branded .wc-block-checkout__actions .wc-block-checkout__actions_row {
-		gap: 10px;
-	}
-
-	.wcpdc-branded .wc-block-components-checkout-place-order-button {
-		margin: 0;
-	}
-
-	.wcpdc-branded .wc-block-components-checkout-order-summary__title {
-		margin-top: 8px;
-	}
-
-	.wcpdc-branded .wc-block-components-totals-wrapper {
-		margin: 0;
-	}
-
-	/* Classic checkout */
-	.wcpdc-branded .woocommerce-checkout #customer_details,
-	.wcpdc-branded .woocommerce-checkout #order_review {
-		margin: 0 0 12px;
-	}
-
-	.wcpdc-branded .woocommerce-checkout #payment {
-		margin-bottom: 0;
-	}
-
-	.wcpdc-branded .woocommerce-checkout #payment div.form-row {
-		margin-bottom: 0;
-		padding: 12px 0 0;
-	}
-
-	.wcpdc-branded .woocommerce form.checkout,
-	.wcpdc-branded .woocommerce-checkout .woocommerce-privacy-policy-text p:last-child {
-		margin-bottom: 0;
-	}
-
-	.wcpdc-branded .woocommerce-checkout h3 {
-		margin: 0 0 10px;
-		font-size: 18px;
 	}
 }

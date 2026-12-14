@@ -138,6 +138,9 @@ final class WCPDC_Rest {
 					$result['shipping']  = $order->get_address( 'shipping' );
 				} elseif ( in_array( $row->status, WCPDC_Ledger::group_statuses( 'failed' ), true ) ) {
 					$result['state'] = 'failed';
+				} elseif ( $order->has_status( 'on-hold' ) ) {
+					// Waiting for an offline payment: the store must not remind the customer to pay again.
+					$result['state'] = 'on-hold';
 				} else {
 					$result['state'] = 'pending';
 				}

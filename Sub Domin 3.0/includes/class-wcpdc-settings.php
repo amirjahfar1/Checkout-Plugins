@@ -365,7 +365,7 @@ final class WCPDC_Settings {
 	 */
 	public static function rate_limited( $bucket, $limit, $window = 60 ) {
 		$ip    = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-		$key   = 'wcpdc_rl_' . md5( $bucket . '|' . $ip );
+		$key   = 'wcpdc_rl_' . md5( $bucket . '|' . $ip . '|' . floor( time() / max( 1, (int) $window ) ) );
 		$count = (int) get_transient( $key );
 
 		if ( $count >= (int) $limit ) {

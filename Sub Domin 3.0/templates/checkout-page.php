@@ -13,6 +13,7 @@ $wcpdc_brand = WCPDC_Brand::current();
 if ( ! $wcpdc_brand ) {
 	return;
 }
+$wcpdc_name = empty( $wcpdc_brand['hide_name'] ) ? $wcpdc_brand['name'] : '';
 ?>
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>
@@ -27,12 +28,12 @@ if ( ! $wcpdc_brand ) {
 <?php wp_body_open(); ?>
 <header class="wcpdc-header">
 	<div class="wcpdc-header__inner">
-		<?php if ( 'brand' === WCPDC_Settings::get( 'page_header' ) ) : ?>
+		<?php if ( 'brand' === WCPDC_Settings::get( 'page_header' ) && ( '' !== $wcpdc_name || '' !== $wcpdc_brand['logo_url'] ) ) : ?>
 			<a class="wcpdc-header__brand" href="<?php echo esc_url( $wcpdc_brand['store_url'] ); ?>">
 				<?php if ( '' !== $wcpdc_brand['logo_url'] ) : ?>
-					<img src="<?php echo esc_url( $wcpdc_brand['logo_url'] ); ?>" alt="<?php echo esc_attr( $wcpdc_brand['name'] ); ?>" />
+					<img src="<?php echo esc_url( $wcpdc_brand['logo_url'] ); ?>" alt="<?php echo esc_attr( $wcpdc_name ); ?>" />
 				<?php else : ?>
-					<span class="wcpdc-header__name"><?php echo esc_html( $wcpdc_brand['name'] ); ?></span>
+					<span class="wcpdc-header__name"><?php echo esc_html( $wcpdc_name ); ?></span>
 				<?php endif; ?>
 			</a>
 		<?php else : ?>
@@ -69,6 +70,19 @@ if ( ! $wcpdc_brand ) {
 		?>
 	</div>
 </main>
+<footer class="wcpdc-footer">
+	<?php /* translators: %s: store name. */ ?>
+	<p><?php echo esc_html( '' !== $wcpdc_name ? sprintf( __( 'You are paying %s for your order. This is their secure payment page.', 'sub-domain-checkout' ), $wcpdc_name ) : __( 'This is a secure payment page for your order.', 'sub-domain-checkout' ) ); ?></p>
+	<p>
+		<?php if ( ! empty( $wcpdc_brand['support_email'] ) ) : ?>
+			<?php esc_html_e( 'Need help?', 'sub-domain-checkout' ); ?>
+			<a href="<?php echo esc_url( 'mailto:' . $wcpdc_brand['support_email'] ); ?>"><?php echo esc_html( $wcpdc_brand['support_email'] ); ?></a>
+			&middot;
+		<?php endif; ?>
+		<?php /* translators: %s: store name. */ ?>
+		<a href="<?php echo esc_url( $wcpdc_brand['store_url'] ); ?>"><?php echo esc_html( '' !== $wcpdc_name ? sprintf( __( 'Back to %s', 'sub-domain-checkout' ), $wcpdc_name ) : __( 'Back to the store', 'sub-domain-checkout' ) ); ?></a>
+	</p>
+</footer>
 <?php wp_footer(); ?>
 </body>
 </html>

@@ -3,7 +3,8 @@
  * Plugin Name:          Sub Domain Checkout
  * Plugin URI:           https://aamirali.com/
  * Description:          Install on the payment domain. Receives signed checkouts from your store sites, takes payment, then sends the customer back.
- * Version:              2.9.2
+ * Version:              2.13.1
+ * Update URI:           https://github.com/amirjahfar1/Checkout-Plugins
  * Requires at least:    6.0
  * Requires PHP:         7.4
  * Requires Plugins:     woocommerce
@@ -19,7 +20,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WCPDC_VERSION', '2.9.2' );
+define( 'WCPDC_VERSION', '2.13.1' );
 define( 'WCPDC_FILE', __FILE__ );
 define( 'WCPDC_PATH', plugin_dir_path( __FILE__ ) );
 define( 'WCPDC_URL', plugin_dir_url( __FILE__ ) );
@@ -42,6 +43,7 @@ require_once WCPDC_PATH . 'includes/class-wcpdc-notifier.php';
 require_once WCPDC_PATH . 'includes/class-wcpdc-rest.php';
 require_once WCPDC_PATH . 'includes/class-wcpdc-connect.php';
 require_once WCPDC_PATH . 'includes/class-wcpdc-dashboard.php';
+require_once WCPDC_PATH . 'includes/class-wcpdc-updater.php';
 require_once WCPDC_PATH . 'includes/class-wcpdc-plugin.php';
 
 register_activation_hook( __FILE__, array( 'WCPDC_Plugin', 'activate' ) );

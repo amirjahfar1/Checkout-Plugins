@@ -16,6 +16,8 @@ if ( is_multisite() ) {
 		delete_option( 'wcdc_payment_info' );
 		delete_option( 'wcdc_payment_version' );
 		delete_option( 'wcdc_recent_log' );
+		delete_option( 'wcdc_github_token' );
+		delete_option( 'wcdc_auto_update' );
 		restore_current_blog();
 	}
 } else {
@@ -23,4 +25,6 @@ if ( is_multisite() ) {
 	delete_option( 'wcdc_payment_info' );
 	delete_option( 'wcdc_payment_version' );
 	delete_option( 'wcdc_recent_log' );
+	delete_option( 'wcdc_github_token' );
+	delete_option( 'wcdc_auto_update' );
 }

@@ -111,7 +111,7 @@ final class WCPDC_Products {
 	 */
 	private static function resolve( $product_id, $seed ) {
 		$product = wc_get_product( $product_id );
-		if ( ! $product || 'publish' !== $product->get_status() || $product->is_sold_individually() || ! $product->is_purchasable() || ! $product->is_in_stock() ) {
+		if ( ! $product || 'publish' !== $product->get_status() || $product->is_sold_individually() || ! $product->is_purchasable() || ! $product->is_in_stock() || $product->is_downloadable() ) {
 			return null;
 		}
 
@@ -125,7 +125,7 @@ final class WCPDC_Products {
 
 		$variations = array();
 		foreach ( (array) $product->get_available_variations() as $variation ) {
-			if ( ! empty( $variation['variation_id'] ) && ! empty( $variation['is_purchasable'] ) && ! empty( $variation['is_in_stock'] ) ) {
+			if ( ! empty( $variation['variation_id'] ) && ! empty( $variation['is_purchasable'] ) && ! empty( $variation['is_in_stock'] ) && empty( $variation['is_downloadable'] ) ) {
 				$variations[] = $variation;
 			}
 		}

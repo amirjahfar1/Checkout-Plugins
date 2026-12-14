@@ -153,12 +153,23 @@ final class WCPDC_Gateways {
 
 		$config = self::config( $id );
 
+		// The order this visitor is paying right now is not "already taken": counting it would hide its own gateway.
+		$own     = 0;
+		$pending = 0;
+		if ( function_exists( 'WC' ) && WC()->session ) {
+			$handoff = WCPDC_Handoff::get();
+			$own     = isset( $handoff['pay_order'] ) ? (int) $handoff['pay_order'] : 0;
+			$pending = (int) WC()->session->get( 'order_awaiting_payment' );
+		}
+
 		$table = self::table();
 		$row   = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
-				"SELECT COUNT(*) AS orders, COALESCE(SUM(CASE WHEN currency = %s THEN amount ELSE 0 END), 0) AS amount FROM {$table} WHERE gateway = %s AND created_at > %s AND (state = 'paid' OR (state = 'reserved' AND created_at > %s))", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"SELECT COUNT(*) AS orders, COALESCE(SUM(CASE WHEN currency = %s THEN amount ELSE 0 END), 0) AS amount FROM {$table} WHERE gateway = %s AND order_id NOT IN (%d, %d) AND created_at > %s AND (state = 'paid' OR (state = 'reserved' AND created_at > %s))", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				strtoupper( (string) $currency ),
 				(string) $id,
+				$own,
+				$pending,
 				gmdate( 'Y-m-d H:i:s', WCPDC_Rules::window_start( $config['window_n'], $config['window_unit'] ) ),
 				gmdate( 'Y-m-d H:i:s', time() - self::RESERVED * MINUTE_IN_SECONDS )
 			)
@@ -286,6 +297,10 @@ final class WCPDC_Gateways {
 			return $gateways;
 		}
 
+		if ( WCPDC_Rules::is_paused( $store ) ) {
+			return array();
+		}
+
 		$total    = isset( $handoff['total'] ) ? (float) $handoff['total'] : 0.0;
 		$currency = isset( $handoff['currency'] ) ? (string) $handoff['currency'] : get_woocommerce_currency();
 		$ids      = self::eligible( $store, $total, $currency, array_keys( $gateways ) );
@@ -339,6 +354,11 @@ final class WCPDC_Gateways {
 		$gateway = (string) $order->get_payment_method();
 		if ( '' === $gateway ) {
 			return;
+		}
+
+		// Remember which order this visitor is paying, so it is left out of its own limit check.
+		if ( ! $order->is_paid() && WCPDC_Handoff::get() ) {
+			WCPDC_Handoff::remember( array( 'pay_order' => $order->get_id() ) );
 		}
 
 		if ( $order->is_paid() || $order->has_status( array( 'on-hold', 'refunded' ) ) ) {
