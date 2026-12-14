@@ -1,6 +1,6 @@
 # Releases and auto-update
 
-Each plugin is released on its own. The payment site reads the GitHub releases of `amirjahfar1/Checkout-Plugins`; stores ask the payment site.
+Each plugin is released on its own. Every site reads the releases of the public repository `amirjahfar1/Checkout-Plugins` itself.
 
 | Plugin | Tag | Zip |
 |---|---|---|
@@ -22,11 +22,10 @@ After step 4, sites with "Update automatically" on install it within about a day
 * Both plugins talk to each other, and sites update at different times. A new version must still work with the previous version of the other plugin (add fields, do not rename or remove them). If that is impossible, raise the major version and update all sites by hand.
 * To undo a bad release, release the old code under a higher version number. Deleting a release does not downgrade sites.
 
-## Who needs a GitHub token
+## No GitHub token
 
-Only the payment site. Stores get their updates through it, using the connection they already have, so a new store needs nothing extra.
+The repository is public, so sites need no token. Keep secrets out of the code and the history.
 
-1. Run `./set-token.sh` once (or paste the token in the payment site's Updates tab, or define `WCPDC_GITHUB_TOKEN` in its `wp-config.php`). Token: fine-grained, only `Checkout-Plugins`, Contents: Read-only.
-2. When the token expires, run `./set-token.sh` again. Until then no site can update.
+GitHub allows 60 unauthenticated requests an hour from one server address; sites remember the answer for six hours.
 
-The payment site answers `POST /wp-json/wcpdc/v1/update` (signed with the store's secret, action `update`) with the newest `main-v` version and, on install, GitHub's short-lived download address. A store only downloads addresses that belong to this repository.
+Stores on versions older than 2.13.0 still ask the payment site (`POST /wp-json/wcpdc/v1/update`, signed with the store's secret, action `update`). Keep that route until none are left.

@@ -1,6 +1,6 @@
 <?php
 /**
- * Updates this plugin with the releases the connected payment site passes on. The store holds no GitHub token.
+ * Updates this plugin from the releases of its GitHub repository.
  *
  * @package MainDomainCheckout
  */
@@ -8,12 +8,13 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The payment site reads the GitHub releases and hands out a short-lived download address.
+ * Releases are tagged "main-v1.2.3" and carry a zip whose top folder is the plugin folder.
  */
 final class WCDC_Updater {
 
 	const REPO       = 'amirjahfar1/Checkout-Plugins';
-	const REPO_ID    = '1440374401';
+	const TAG_PREFIX = 'main-v';
+	const ASSET      = 'main-domain-checkout.zip';
 	const SLUG       = 'main-domain-checkout';
 	const CACHE      = 'wcdc_release';
 	const AUTO_OPT   = 'wcdc_auto_update';
@@ -22,11 +23,10 @@ final class WCDC_Updater {
 	 * Hook into WordPress.
 	 */
 	public function register() {
-		// Earlier versions kept a GitHub token here; stores no longer need one.
+		// Earlier versions kept a GitHub token here; the public repository needs none.
 		delete_option( 'wcdc_github_token' );
 		add_filter( 'update_plugins_github.com', array( $this, 'offer_update' ), 10, 3 );
 		add_filter( 'plugins_api', array( $this, 'details' ), 10, 3 );
-		add_filter( 'upgrader_pre_download', array( $this, 'download' ), 10, 4 );
 		add_filter( 'auto_update_plugin', array( $this, 'auto_update' ), 20, 2 );
 		add_action( 'admin_post_wcdc_check_update', array( $this, 'handle_check' ) );
 		add_action( 'admin_post_wcdc_save_update', array( $this, 'handle_save' ) );
@@ -34,60 +34,9 @@ final class WCDC_Updater {
 	}
 
 	/**
-	 * Ask the payment site about this plugin, signed with the shared secret of the connection.
-	 *
-	 * @param bool $download Whether a download address is wanted.
-	 * @param bool $force    Whether the payment site should ask GitHub again.
-	 * @return array|WP_Error version, notes, date and url.
-	 */
-	private static function ask( $download, $force = false ) {
-		if ( ! WCDC_Settings::is_configured() ) {
-			return new WP_Error( 'wcdc_update', __( 'Connect this store to the payment site first.', 'main-domain-checkout' ) );
-		}
-
-		$token    = WCDC_Signer::encode(
-			array(
-				'action'   => 'update',
-				'origin'   => home_url( '/' ),
-				'download' => (bool) $download,
-				'force'    => (bool) $force,
-			),
-			WCDC_Settings::get( 'shared_secret' )
-		);
-		$response = wp_safe_remote_post(
-			add_query_arg( 'rest_route', '/wcpdc/v1/update', WCDC_Settings::get( 'payment_url' ) ),
-			array(
-				'timeout'     => 45,
-				'redirection' => 2,
-				'headers'     => array( 'Content-Type' => 'application/json' ),
-				'body'        => wp_json_encode( array( 'token' => $token ) ),
-			)
-		);
-		if ( is_wp_error( $response ) ) {
-			return $response;
-		}
-
-		$code = (int) wp_remote_retrieve_response_code( $response );
-		$body = json_decode( wp_remote_retrieve_body( $response ), true );
-		if ( 200 !== $code || ! is_array( $body ) || empty( $body['token'] ) ) {
-			/* translators: %d: HTTP status. */
-			return new WP_Error( 'wcdc_update', sprintf( __( 'The payment site did not answer the update check (HTTP %d). Check the connection and update the payment site plugin first.', 'main-domain-checkout' ), $code ) );
-		}
-
-		$answer = WCDC_Signer::decode( (string) $body['token'], WCDC_Settings::secrets() );
-		if ( is_wp_error( $answer ) || ! isset( $answer['action'] ) || 'update_result' !== $answer['action'] ) {
-			return new WP_Error( 'wcdc_update', __( 'The payment site answered, but its reply could not be verified.', 'main-domain-checkout' ) );
-		}
-		if ( ! empty( $answer['error'] ) || empty( $answer['version'] ) ) {
-			return new WP_Error( 'wcdc_update', __( 'The payment site could not read the releases. Open its Updates tab.', 'main-domain-checkout' ) );
-		}
-		return $answer;
-	}
-
-	/**
 	 * Newest release of this plugin, remembered for a few hours.
 	 *
-	 * @param bool $force Ask again.
+	 * @param bool $force Ask GitHub again.
 	 * @return array version, package, notes, date; or error.
 	 */
 	public static function release( $force = false ) {
@@ -96,21 +45,57 @@ final class WCDC_Updater {
 			return $cached;
 		}
 
-		$answer = self::ask( false, $force );
-		if ( is_wp_error( $answer ) ) {
-			$result = array( 'error' => $answer->get_error_message() );
+		$response = wp_remote_get(
+			'https://api.github.com/repos/' . self::REPO . '/releases?per_page=50',
+			array(
+				'timeout' => 15,
+				'headers' => array(
+					'Accept'     => 'application/vnd.github+json',
+					'User-Agent' => 'WordPress-Plugin-Updater',
+				),
+			)
+		);
+		$code = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+		$list = 200 === $code ? json_decode( wp_remote_retrieve_body( $response ), true ) : null;
+
+		if ( ! is_array( $list ) ) {
+			if ( is_wp_error( $response ) ) {
+				$error = $response->get_error_message();
+			} elseif ( in_array( $code, array( 403, 429 ), true ) ) {
+				$error = __( 'GitHub is limiting requests from this server. Try again in an hour.', 'main-domain-checkout' );
+			} else {
+				/* translators: %d: HTTP status. */
+				$error = sprintf( __( 'GitHub answered with HTTP %d.', 'main-domain-checkout' ), $code );
+			}
+			$result = array( 'error' => $error );
 			set_site_transient( self::CACHE, $result, 15 * MINUTE_IN_SECONDS );
 			return $result;
 		}
 
-		$version = preg_replace( '/[^0-9A-Za-z.\-]/', '', (string) $answer['version'] );
-		$result  = array(
-			'version' => $version,
-			// Only names the version; the real download address is asked for when installing, as it expires quickly.
-			'package' => 'https://github.com/' . self::REPO . '/releases/download/main-v' . $version . '/main-domain-checkout.zip',
-			'notes'   => isset( $answer['notes'] ) ? (string) $answer['notes'] : '',
-			'date'    => isset( $answer['date'] ) ? (string) $answer['date'] : '',
-		);
+		$result = array( 'error' => __( 'No release has been published yet.', 'main-domain-checkout' ) );
+		foreach ( $list as $release ) {
+			$tag = isset( $release['tag_name'] ) ? (string) $release['tag_name'] : '';
+			if ( ! empty( $release['draft'] ) || ! empty( $release['prerelease'] ) || 0 !== strpos( $tag, self::TAG_PREFIX ) ) {
+				continue;
+			}
+			$version = substr( $tag, strlen( self::TAG_PREFIX ) );
+			if ( isset( $result['version'] ) && ! version_compare( $version, $result['version'], '>' ) ) {
+				continue;
+			}
+			foreach ( isset( $release['assets'] ) ? (array) $release['assets'] : array() as $asset ) {
+				if ( isset( $asset['name'], $asset['browser_download_url'] ) && self::ASSET === $asset['name']
+					// Nothing from outside this plugin's own repository can be installed through an update.
+					&& 0 === strpos( $asset['browser_download_url'], 'https://github.com/' . self::REPO . '/releases/download/' ) ) {
+					$result = array(
+						'version' => $version,
+						'package' => (string) $asset['browser_download_url'],
+						'notes'   => isset( $release['body'] ) ? (string) $release['body'] : '',
+						'date'    => isset( $release['published_at'] ) ? (string) $release['published_at'] : '',
+					);
+				}
+			}
+		}
+
 		set_site_transient( self::CACHE, $result, 6 * HOUR_IN_SECONDS );
 		return $result;
 	}
@@ -164,37 +149,6 @@ final class WCDC_Updater {
 			'download_link' => $release['package'],
 			'sections'      => array( 'changelog' => nl2br( esc_html( $release['notes'] ) ) ),
 		);
-	}
-
-	/**
-	 * Fetch the release zip. The address must be a file of this plugin's own repository on GitHub, so nothing else can
-	 * be installed through an update.
-	 *
-	 * @param mixed       $reply      False to let WordPress download.
-	 * @param string      $package    Package address.
-	 * @param WP_Upgrader $upgrader   Upgrader.
-	 * @param array       $hook_extra What is being updated.
-	 * @return mixed Path of the downloaded file, or an error.
-	 */
-	public function download( $reply, $package, $upgrader, $hook_extra = array() ) {
-		if ( false !== $reply || ! isset( $hook_extra['plugin'] ) || plugin_basename( WCDC_FILE ) !== $hook_extra['plugin'] || 0 !== strpos( (string) $package, 'https://github.com/' . self::REPO . '/releases/download/' ) ) {
-			return $reply;
-		}
-
-		$answer = self::ask( true );
-		if ( is_wp_error( $answer ) ) {
-			return $answer;
-		}
-
-		$url   = isset( $answer['url'] ) ? (string) $answer['url'] : '';
-		$parts = wp_parse_url( $url );
-		if ( ! isset( $parts['scheme'], $parts['host'], $parts['path'] ) || 'https' !== $parts['scheme']
-			|| ! in_array( $parts['host'], array( 'release-assets.githubusercontent.com', 'objects.githubusercontent.com' ), true )
-			|| 0 !== strpos( $parts['path'], '/github-production-release-asset/' . self::REPO_ID . '/' ) ) {
-			return new WP_Error( 'wcdc_download', __( 'The update could not be downloaded from GitHub.', 'main-domain-checkout' ) );
-		}
-
-		return download_url( $url, 300 );
 	}
 
 	/**

@@ -17,7 +17,6 @@ final class WCPDC_Updater {
 	const ASSET      = 'sub-domain-checkout.zip';
 	const SLUG       = 'sub-domain-checkout';
 	const CACHE      = 'wcpdc_release';
-	const TOKEN_OPT  = 'wcpdc_github_token';
 	const AUTO_OPT   = 'wcpdc_auto_update';
 
 	/**
@@ -31,6 +30,8 @@ final class WCPDC_Updater {
 	 * Hook into WordPress.
 	 */
 	public function register() {
+		// Earlier versions kept a GitHub token here; the public repository needs none.
+		delete_option( 'wcpdc_github_token' );
 		add_filter( 'update_plugins_github.com', array( $this, 'offer_update' ), 10, 3 );
 		add_filter( 'plugins_api', array( $this, 'details' ), 10, 3 );
 		add_filter( 'upgrader_pre_download', array( $this, 'download' ), 10, 4 );
@@ -42,29 +43,16 @@ final class WCPDC_Updater {
 	}
 
 	/**
-	 * Access token for a private repository: the wp-config.php constant wins over the saved one.
-	 *
-	 * @return string
-	 */
-	private static function token() {
-		return defined( 'WCPDC_GITHUB_TOKEN' ) ? (string) WCPDC_GITHUB_TOKEN : (string) get_option( self::TOKEN_OPT, '' );
-	}
-
-	/**
-	 * Request headers for GitHub.
+	 * Request headers for GitHub. The repository is public, so no access token is sent.
 	 *
 	 * @param string $accept Accept header.
 	 * @return array
 	 */
 	private static function headers( $accept ) {
-		$headers = array(
+		return array(
 			'Accept'     => $accept,
 			'User-Agent' => 'WordPress-Plugin-Updater',
 		);
-		if ( '' !== self::token() ) {
-			$headers['Authorization'] = 'Bearer ' . self::token();
-		}
-		return $headers;
 	}
 
 	/**
@@ -105,8 +93,8 @@ final class WCPDC_Updater {
 		if ( ! is_array( $list ) ) {
 			if ( is_wp_error( $response ) ) {
 				$error = $response->get_error_message();
-			} elseif ( in_array( $code, array( 401, 403, 404 ), true ) ) {
-				$error = __( 'GitHub refused the request. Add or renew the access token below.', 'sub-domain-checkout' );
+			} elseif ( in_array( $code, array( 403, 429 ), true ) ) {
+				$error = __( 'GitHub is limiting requests from this server. Try again in an hour.', 'sub-domain-checkout' );
 			} else {
 				/* translators: %d: HTTP status. */
 				$error = sprintf( __( 'GitHub answered with HTTP %d.', 'sub-domain-checkout' ), $code );
@@ -159,8 +147,8 @@ final class WCPDC_Updater {
 	}
 
 	/**
-	 * Tell a connected store about its newest release and, when it is installing, where to download it. Stores need no
-	 * GitHub access of their own: the download address GitHub returns works by itself for a few minutes.
+	 * Tell a connected store about its newest release and, when it is installing, where to download it. Only stores
+	 * on versions older than 2.13.0 ask this; newer ones read GitHub themselves.
 	 *
 	 * @param WP_REST_Request $request Request with a "token" parameter.
 	 * @return WP_REST_Response|WP_Error
@@ -258,7 +246,7 @@ final class WCPDC_Updater {
 	}
 
 	/**
-	 * Fetch the release zip. GitHub answers with a redirect to a signed address that must be opened without the token.
+	 * Fetch the release zip. GitHub answers with a redirect to the file.
 	 *
 	 * @param mixed       $reply      False to let WordPress download.
 	 * @param string      $package    Package address.
@@ -313,7 +301,7 @@ final class WCPDC_Updater {
 	}
 
 	/**
-	 * Save the automatic-update switch and the token.
+	 * Save the automatic-update switch.
 	 */
 	public function handle_save() {
 		if ( ! current_user_can( 'update_plugins' ) ) {
@@ -323,13 +311,6 @@ final class WCPDC_Updater {
 
 		update_option( self::AUTO_OPT, isset( $_POST['auto_update'] ) ? 'yes' : 'no' );
 
-		// The saved token is never printed back, so an empty field keeps it.
-		$token = isset( $_POST['github_token'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['github_token'] ) ) ) : '';
-		if ( isset( $_POST['remove_token'] ) ) {
-			delete_option( self::TOKEN_OPT );
-		} elseif ( '' !== $token ) {
-			update_option( self::TOKEN_OPT, $token, false );
-		}
 		delete_site_transient( self::CACHE );
 
 		$this->finish( __( 'Update settings saved.', 'sub-domain-checkout' ), true );
@@ -432,7 +413,6 @@ final class WCPDC_Updater {
 		}
 
 		$release = self::release();
-		$has     = '' !== self::token();
 		?>
 		<section class="wcpdc-card">
 			<h2><?php esc_html_e( 'Updates', 'sub-domain-checkout' ); ?></h2>
@@ -458,14 +438,6 @@ final class WCPDC_Updater {
 				<input type="hidden" name="action" value="wcpdc_save_update" />
 				<?php wp_nonce_field( 'wcpdc_save_update' ); ?>
 				<label class="wcpdc-switch"><input type="checkbox" name="auto_update" value="yes" <?php checked( 'no' !== get_option( self::AUTO_OPT, 'yes' ) ); ?> /><span class="wcpdc-switch__track"></span><span class="wcpdc-switch__text"><strong><?php esc_html_e( 'Update automatically', 'sub-domain-checkout' ); ?></strong><span><?php esc_html_e( 'WordPress installs a new release by itself, usually within a day.', 'sub-domain-checkout' ); ?></span></span></label>
-				<?php if ( ! defined( 'WCPDC_GITHUB_TOKEN' ) ) : ?>
-					<p><label class="wcpdc-label" for="wcpdc-github-token"><?php esc_html_e( 'GitHub access token', 'sub-domain-checkout' ); ?></label>
-					<input type="password" id="wcpdc-github-token" name="github_token" autocomplete="off" placeholder="<?php echo esc_attr( $has ? __( 'Saved. Leave empty to keep it.', 'sub-domain-checkout' ) : '' ); ?>" /></p>
-					<p class="wcpdc-hint"><?php esc_html_e( 'Needed while the repository is private. Use a fine-grained token limited to this repository with "Contents: Read-only".', 'sub-domain-checkout' ); ?></p>
-					<?php if ( $has ) : ?>
-						<p><label><input type="checkbox" name="remove_token" value="1" /> <?php esc_html_e( 'Remove the saved token', 'sub-domain-checkout' ); ?></label></p>
-					<?php endif; ?>
-				<?php endif; ?>
 				<p><button type="submit" class="wcpdc-btn"><?php esc_html_e( 'Save changes', 'sub-domain-checkout' ); ?></button></p>
 			</form>
 		</section>
