@@ -3,7 +3,7 @@
  * Plugin Name:          Main Domain Checkout
  * Plugin URI:           https://aamirali.com/
  * Description:          Sends WooCommerce checkout to a separate payment domain and completes the order when the customer returns.
- * Version:              2.13.0
+ * Version:              2.13.1
  * Update URI:           https://github.com/amirjahfar1/Checkout-Plugins
  * Requires at least:    6.0
  * Requires PHP:         7.4
@@ -20,7 +20,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WCDC_VERSION', '2.13.0' );
+define( 'WCDC_VERSION', '2.13.1' );
 define( 'WCDC_FILE', __FILE__ );
 define( 'WCDC_PATH', plugin_dir_path( __FILE__ ) );
 define( 'WCDC_URL', plugin_dir_url( __FILE__ ) );

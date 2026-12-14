@@ -4,6 +4,9 @@ Both plugins are versioned independently. Every deploy bumps the version of each
 
 ## Main Domain Checkout (store plugin)
 
+### 2.13.1
+- Test release to check automatic updates; no functional change.
+
 ### 2.13.0
 - Updates come straight from the public GitHub repository. No token and no payment site connection needed to update.
 
@@ -90,6 +93,9 @@ Both plugins are versioned independently. Every deploy bumps the version of each
 
 ## Sub Domain Checkout (payment plugin)
 
+### 2.16.1
+- Test release to check automatic updates; no functional change.
+
 ### 2.16.0
 - Updates come straight from the public GitHub repository. The access token field is gone and a saved token is deleted.
 
@@ -105,6 +111,9 @@ Both plugins are versioned independently. Every deploy bumps the version of each
 ### 2.13.1
 - "Update now" button on the dashboard, the Plugins screen and the plugin's pages while a newer release is out.
 - Payment page is at most 1100px wide.
+
+### 2.13.1
+- Test release to check automatic updates; no functional change.
 
 ### 2.13.0
 - New: updates from GitHub releases, installed automatically (can be switched off).
