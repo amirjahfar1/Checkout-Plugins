@@ -87,6 +87,9 @@ Both plugins are versioned independently. Every deploy bumps the version of each
 
 ## Sub Domain Checkout (payment plugin)
 
+### 2.15.0
+- Connection details: "Share with the store owner" copies the instructions, payment site address, secret key and connection code in one click.
+
 ### 2.14.1
 - A store's "Check for updates" asks GitHub again instead of using a remembered answer.
 

@@ -574,6 +574,8 @@ final class WCPDC_Admin {
 
 		<?php $this->copy_field( __( 'Connection code', 'sub-domain-checkout' ), WCPDC_Settings::connection_code( $store ), 'code', true, __( 'Recommended. It contains everything the store needs.', 'sub-domain-checkout' ) ); ?>
 
+		<?php $this->copy_field( __( 'Share with the store owner', 'sub-domain-checkout' ), $this->share_message( $store ), 'share', true, __( 'One click copies the instructions, address, secret and code together. Send it privately: anyone who has it can connect as this store.', 'sub-domain-checkout' ), 12 ); ?>
+
 		<details class="wcpdc-more">
 			<summary><?php esc_html_e( 'Enter the values by hand instead', 'sub-domain-checkout' ); ?></summary>
 			<?php
@@ -585,6 +587,37 @@ final class WCPDC_Admin {
 	}
 
 	/**
+	 * Everything a store owner needs to connect, as one message ready to paste into an email or chat.
+	 *
+	 * @param array $store Store.
+	 * @return string
+	 */
+	private function share_message( array $store ) {
+		return implode(
+			"\n",
+			array(
+				/* translators: %s: store address. */
+				sprintf( __( 'Payment connection for %s', 'sub-domain-checkout' ), $store['url'] ),
+				'',
+				__( 'How to connect:', 'sub-domain-checkout' ),
+				__( '1. Install and activate the "Main Domain Checkout" plugin on your website (WooCommerce is required).', 'sub-domain-checkout' ),
+				__( '2. In WordPress admin open Main Domain Checkout, then the Connection tab.', 'sub-domain-checkout' ),
+				__( '3. Paste the connection code below and click Save connection.', 'sub-domain-checkout' ),
+				__( '4. Click Test connection. A green "Connected" means you are done.', 'sub-domain-checkout' ),
+				'',
+				__( 'Connection code:', 'sub-domain-checkout' ),
+				WCPDC_Settings::connection_code( $store ),
+				'',
+				__( 'Only if the code does not work, use manual setup with these two values:', 'sub-domain-checkout' ),
+				__( 'Payment site address:', 'sub-domain-checkout' ) . ' ' . home_url( '/' ),
+				__( 'Secret key:', 'sub-domain-checkout' ) . ' ' . $store['secret'],
+				'',
+				__( 'Keep these private and do not post them publicly.', 'sub-domain-checkout' ),
+			)
+		);
+	}
+
+	/**
 	 * A read-only value with a Copy button.
 	 *
 	 * @param string $label     Label.
@@ -592,14 +625,15 @@ final class WCPDC_Admin {
 	 * @param string $field     Machine name (data-field).
 	 * @param bool   $multiline Use a textarea.
 	 * @param string $hint      Small help text.
+	 * @param int    $rows      Height of the textarea.
 	 */
-	private function copy_field( $label, $value, $field, $multiline, $hint ) {
+	private function copy_field( $label, $value, $field, $multiline, $hint, $rows = 3 ) {
 		?>
 		<div class="wcpdc-copy">
 			<span class="wcpdc-label"><?php echo esc_html( $label ); ?></span>
 			<div class="wcpdc-copy__row">
 				<?php if ( $multiline ) : ?>
-					<textarea readonly="readonly" rows="3" data-field="<?php echo esc_attr( $field ); ?>"><?php echo esc_textarea( $value ); ?></textarea>
+					<textarea readonly="readonly" rows="<?php echo (int) $rows; ?>" data-field="<?php echo esc_attr( $field ); ?>"><?php echo esc_textarea( $value ); ?></textarea>
 				<?php else : ?>
 					<input type="text" readonly="readonly" data-field="<?php echo esc_attr( $field ); ?>" value="<?php echo esc_attr( $value ); ?>" />
 				<?php endif; ?>
